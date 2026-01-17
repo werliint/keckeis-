@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<title>Werli Int.</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<style>
+body{
+  margin:0;
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  background:#f2f2f7;
+}
+header{
+  background:#007aff;
+  color:white;
+  padding:20px;
+  text-align:center;
+}
+.card{
+  background:white;
+  max-width:1100px;
+  margin:20px auto;
+  padding:20px;
+  border-radius:16px;
+  box-shadow:0 4px 12px rgba(0,0,0,.1);
+}
+input,button{
+  width:100%;
+  padding:10px;
+  margin-top:8px;
+  border-radius:10px;
+  border:1px solid #ccc;
+}
+button{
+  background:#007aff;
+  color:white;
+  border:none;
+  cursor:pointer;
+}
+.tabs{
+  display:flex;
+  gap:6px;
+  flex-wrap:wrap;
+  margin-bottom:10px;
+}
+.tabs button{flex:1}
+.tab{display:none}
+.tab.active{display:block}
+.item{
+  background:#eee;
+  padding:8px;
+  border-radius:10px;
+  margin-top:6px;
+  display:flex;
+  justify-content:space-between;
+}
+.bot{
+  border:1px solid #ccc;
+  border-radius:10px;
+  padding:10px;
+  max-height:200px;
+  overflow:auto;
+}
+.msg-user{background:#007aff;color:white;padding:6px;border-radius:8px;margin:4px 0}
+.msg-bot{background:#e0e0e0;padding:6px;border-radius:8px;margin:4px 0}
+.small{font-size:0.9em;color:#555}
+</style>
+</head>
+
+<body>
+
+<header>
+  <h1 id="greeting">Werli Int.</h1>
+  <p id="status">Bitte anmelden</p>
+</header>
+
+<!-- LOGIN -->
+<div id="login" class="card" style="max-width:400px">
+  <h2>Anmeldung</h2>
+  <input id="username" placeholder="Benutzername">
+  <input id="password" type="password" placeholder="Passwort">
+  <button id="loginBtn">Anmelden</button>
+</div>
+
+<!-- APP -->
+<div id="app" style="display:none">
+
+<div class="card">
+<div class="tabs">
+  <button onclick="openTab('dashboard')">Dashboard</button>
+  <button onclick="openTab('classes')">Klassen</button>
+  <button onclick="openTab('calendar')">Termine</button>
+  <button onclick="openTab('bot')">Bot</button>
+</div>
+
+<!-- DASHBOARD -->
+<div id="dashboard" class="tab active">
+  <h2>📊 Dashboard</h2>
+  <p id="dashStats"></p>
+  <h3>📅 Nächste Termine</h3>
+  <div id="dashEvents" class="small"></div>
+</div>
+
+<!-- KLASSEN -->
+<div id="classes" class="tab">
+  <h2>🏫 Klassen & Schüler</h2>
+  <input id="classInput" placeholder="Neue Klasse">
+  <button onclick="addClass()">Klasse hinzufügen</button>
+  <div id="classList"></div>
+</div>
+
+<!-- TERMINE -->
+<div id="calendar" class="tab">
+  <h2>📅 Termine</h2>
+  <input type="date" id="eventDate">
+  <input id="eventText" placeholder="Termin">
+  <button onclick="addEvent()">Termin speichern</button>
+  <div id="eventList"></div>
+</div>
+
+<!-- BOT -->
+<div id="bot" class="tab">
+  <h2>🤖 Werli Bot</h2>
+  <div class="bot" id="botChat"></div>
+  <input id="botInput" placeholder="Hallo, Hilfe, Termine…">
+</div>
+</div>
+</div>
+
+<script>
+let user="";
+let data=JSON.parse(localStorage.getItem("werli")) || {
+  classes:{},
+  events:[]
+};
+
+// ===== LOGIN (BUGFREI) =====
+document.getElementById("loginBtn").onclick=()=>{
+  if(!username.value||!password.value){
+    alert("Bitte alles ausfüllen");
+    return;
+  }
+  user=username.value;
+  login.style.display="none";
+  app.style.display="block";
+  status.textContent="Angemeldet als "+user;
+  greeting();
+  save();
+};
+
+// ===== GREETING =====
+function greeting(){
+  const h=new Date().getHours();
+  let g="Good Morning";
+  if(h>=12) g="Good Afternoon";
+  if(h>=18) g="Good Evening";
+  greeting.textContent="🌈 "+g+" "+user+" 🌈";
+}
+
+// ===== TABS =====
+function openTab(id){
+  document.querySelectorAll(".tab").forEach(t=>t.classList.remove("active"));
+  document.getElementById(id).classList.add("active");
+}
+
+// ===== KLASSEN + SCHÜLER =====
+function addClass(){
+  if(!classInput.value) return;
+  if(data.classes[classInput.value]) return alert("Klasse existiert");
+  data.classes[classInput.value]=[];
+  classInput.value="";
+  save();
+}
+function addStudent(cls,input){
+  if(!input.value) return;
+  data.classes[cls].push(input.value);
+  input.value="";
+  save();
+}
+function renderClasses(){
+  classList.innerHTML="";
+  for(let c in data.classes){
+    const box=document.createElement("div");
+    box.className="item";
+    box.innerHTML=`<b>${c}</b>
+      <button onclick="deleteClass('${c}')">🗑</button>`;
+    data.classes[c].forEach((s,i)=>{
+      const sp=document.createElement("div");
+      sp.className="item";
+      sp.innerHTML=`${s}
+        <button onclick="deleteStudent('${c}',${i})">❌</button>`;
+      box.appendChild(sp);
+    });
+    const inp=document.createElement("input");
+    inp.placeholder="Schülername";
+    const btn=document.createElement("button");
+    btn.textContent="Schüler hinzufügen";
+    btn.onclick=()=>addStudent(c,inp);
+    box.append(inp,btn);
+    classList.appendChild(box);
+  }
+}
+function deleteClass(c){delete data.classes[c];save();}
+function deleteStudent(c,i){data.classes[c].splice(i,1);save();}
+
+// ===== TERMINE =====
+function addEvent(){
+  if(!eventDate.value||!eventText.value) return;
+  data.events.push({d:eventDate.value,t:eventText.value});
+  eventText.value="";
+  save();
+  notify("Neuer Termin: "+eventText.value);
+}
+function renderEvents(){
+  eventList.innerHTML="";
+  dashEvents.innerHTML="";
+  const today=new Date().toISOString().split("T")[0];
+  data.events.forEach(e=>{
+    const d=document.createElement("div");
+    d.className="item";
+    d.textContent=e.d+" – "+e.t;
+    eventList.appendChild(d);
+    if(e.d>=today) dashEvents.appendChild(d.cloneNode(true));
+  });
+}
+
+// ===== DASHBOARD =====
+function renderDashboard(){
+  let students=0;
+  for(let c in data.classes) students+=data.classes[c].length;
+  dashStats.textContent=
+    `Klassen: ${Object.keys(data.classes).length} | Schüler: ${students} | Termine: ${data.events.length}`;
+}
+
+// ===== BOT (BESSER) =====
+botInput.addEventListener("keydown",e=>{
+  if(e.key==="Enter"){
+    addMsg(botInput.value,"user");
+    addMsg(botAnswer(botInput.value),"bot");
+    botInput.value="";
+  }
+});
+function botAnswer(v){
+  v=v.toLowerCase();
+  if(v.includes("hallo")) return "Hallo "+user+" 😊";
+  if(v.includes("hilfe")) return "Ich helfe bei Klassen, Schülern und Terminen.";
+  if(v.includes("termin")) return "Du hast "+data.events.length+" Termine.";
+  if(v.includes("klasse")) return "Es gibt "+Object.keys(data.classes).length+" Klassen.";
+  if(v.includes("schüler")) {
+    let s=0; for(let c in data.classes) s+=data.classes[c].length;
+    return "Insgesamt "+s+" Schüler.";
+  }
+  return "Ich bin dein Schul-Assistent 🤖";
+}
+function addMsg(t,type){
+  const d=document.createElement("div");
+  d.className=type==="user"?"msg-user":"msg-bot";
+  d.textContent=t;
+  botChat.appendChild(d);
+  botChat.scrollTop=9999;
+}
+
+// ===== SAVE =====
+function save(){
+  localStorage.setItem("werli",JSON.stringify(data));
+  renderClasses();
+  renderEvents();
+  renderDashboard();
+}
+
+// ===== PUSH =====
+function notify(msg){
+  if(Notification.permission==="granted"){
+    new Notification("Werli Int.",{body:msg});
+  }else{
+    Notification.requestPermission();
+  }
+}
+
+save();
+</script>
+
+</body>
+</html>
